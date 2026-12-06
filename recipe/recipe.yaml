@@ -13,17 +13,17 @@ source:
   url: https://github.com/xiph/${{ name }}/archive/v${{ version }}.tar.gz
   sha256: ${{ sha256 }}
   patches:
-    - export_legacy_so_symlinks.patch
+    - fix_soversion.patch
 
 build:
-  number: 3
+  number: 4
 
 requirements:
   build:
     - ${{ compiler('c') }}
     - ${{ compiler('cxx') }}
     - ${{ stdlib('c') }}
-    - cmake <4
+    - cmake
     - ninja
   host:
     - libogg
@@ -31,8 +31,37 @@ requirements:
     - libogg
   run_exports:
     - ${{ pin_subpackage('libvorbis', upper_bound='x.x') }}
+  # project(vorbis) enables CXX so the compiler is needed, but nothing links libstdc++/libc++
+  ignore_run_exports:
+    from_package:
+      - ${{ compiler('cxx') }}
 
 tests:
+  # SONAME / install name must be the major version only (libvorbis.so.0),
+  # while the full-version file (libvorbis.so.0.4.9) stays for older dependents.
+  - if: linux
+    then:
+      requirements:
+        run:
+          - patchelf
+      script:
+        - test "$(patchelf --print-soname $PREFIX/lib/libvorbis.so)" = "libvorbis.so.0"
+        - test "$(patchelf --print-soname $PREFIX/lib/libvorbisenc.so)" = "libvorbisenc.so.2"
+        - test "$(patchelf --print-soname $PREFIX/lib/libvorbisfile.so)" = "libvorbisfile.so.3"
+        - test -f $PREFIX/lib/libvorbis.so.0.4.9
+        - test -f $PREFIX/lib/libvorbisenc.so.2.0.12
+        - test -f $PREFIX/lib/libvorbisfile.so.3.3.8
+  - if: osx
+    then:
+      requirements:
+        run:
+          - cctools
+      script:
+        - otool -D $PREFIX/lib/libvorbis.dylib | grep -q '@rpath/libvorbis.0.dylib'
+        - otool -D $PREFIX/lib/libvorbisenc.dylib | grep -q '@rpath/libvorbisenc.2.dylib'
+        - otool -D $PREFIX/lib/libvorbisfile.dylib | grep -q '@rpath/libvorbisfile.3.dylib'
+        - otool -L $PREFIX/lib/libvorbis.dylib | grep -q 'compatibility version 0.4.9'
+        - test -f $PREFIX/lib/libvorbis.0.4.9.dylib
   - package_contents:
       include:
         - vorbis/codec.h
@@ -48,10 +77,14 @@ tests:
             - Library\lib\pkgconfig\vorbis.pc
             - Library\lib\pkgconfig\vorbisenc.pc
             - Library\lib\pkgconfig\vorbisfile.pc
+            - Library\lib\cmake\Vorbis\VorbisConfig.cmake
+            - Library\lib\cmake\Vorbis\VorbisTargets.cmake
           else:
             - lib/pkgconfig/vorbis.pc
             - lib/pkgconfig/vorbisenc.pc
             - lib/pkgconfig/vorbisfile.pc
+            - lib/cmake/Vorbis/VorbisConfig.cmake
+            - lib/cmake/Vorbis/VorbisTargets.cmake
 
 about:
   license: BSD-3-Clause
