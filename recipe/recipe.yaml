@@ -16,7 +16,7 @@ source:
     - export_legacy_so_symlinks.patch
 
 build:
-  number: 2
+  number: 3
 
 requirements:
   build:
@@ -34,7 +34,7 @@ requirements:
 
 tests:
   - package_contents:
-      include: 
+      include:
         - vorbis/codec.h
         - vorbis/vorbisenc.h
         - vorbis/vorbisfile.h
@@ -44,7 +44,7 @@ tests:
         - vorbisfile
       files:
         - if: win
-          then: 
+          then:
             - Library\lib\pkgconfig\vorbis.pc
             - Library\lib\pkgconfig\vorbisenc.pc
             - Library\lib\pkgconfig\vorbisfile.pc
@@ -52,7 +52,7 @@ tests:
             - lib/pkgconfig/vorbis.pc
             - lib/pkgconfig/vorbisenc.pc
             - lib/pkgconfig/vorbisfile.pc
-  
+
 about:
   license: BSD-3-Clause
   license_file: COPYING
